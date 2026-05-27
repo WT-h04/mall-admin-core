@@ -1,6 +1,10 @@
 import request from '../utils/request'
+import { queryList } from '../utils/listQuery'
+import { createStorageId, getStorage, setStorage } from '../utils/storage'
 
-let userList = [
+const USER_STORAGE_KEY = 'mall-admin-user-list'
+
+const defaultUserList = [
   {
     id: 1,
     username: 'admin',
@@ -33,7 +37,19 @@ let userList = [
   }
 ]
 
+let userList = getStorage(USER_STORAGE_KEY, defaultUserList)
+
 const useMockCrud = true
+
+function assertUniqueUser(data) {
+  const existed = userList.find(
+    (item) => item.id !== data.id && item.username === data.username
+  )
+
+  if (existed) {
+    throw new Error('用户名已存在')
+  }
+}
 
 function wait(time = 200) {
   return new Promise((resolve) => {
@@ -60,23 +76,15 @@ export async function getUserList(params = {}) {
     status = ''
   } = params
 
-  let list = [...userList]
-
-  if (username) {
-    list = list.filter((item) => item.username.includes(username) || item.nickname.includes(username))
-  }
-
-  if (phone) {
-    list = list.filter((item) => item.phone.includes(phone))
-  }
-
-  if (status !== '' && status !== undefined) {
-    list = list.filter((item) => String(item.status) === String(status))
-  }
-
-  const total = list.length
-  const start = (pageNum - 1) * pageSize
-  const rows = list.slice(start, start + pageSize)
+  const { rows, total } = queryList(userList, {
+    pageNum,
+    pageSize,
+    textFilters: [
+      { keyword: username, fields: ['username', 'nickname'] },
+      { keyword: phone, fields: ['phone'] }
+    ],
+    equalFilters: [{ field: 'status', value: status }]
+  })
 
   return {
     code: 200,
@@ -87,14 +95,16 @@ export async function getUserList(params = {}) {
 
 export async function addUser(data) {
   await wait()
+  assertUniqueUser(data)
 
   const newItem = {
     ...data,
-    id: Date.now(),
+    id: createStorageId(userList),
     createTime: new Date().toLocaleString('zh-CN', { hour12: false })
   }
 
   userList.unshift(newItem)
+  setStorage(USER_STORAGE_KEY, userList)
 
   return {
     data: newItem
@@ -103,10 +113,12 @@ export async function addUser(data) {
 
 export async function updateUser(data) {
   await wait()
+  assertUniqueUser(data)
 
   userList = userList.map((item) =>
     item.id === data.id ? { ...item, ...data } : item
   )
+  setStorage(USER_STORAGE_KEY, userList)
 
   return {
     data
@@ -117,6 +129,7 @@ export async function deleteUser(id) {
   await wait()
 
   userList = userList.filter((item) => item.id !== id)
+  setStorage(USER_STORAGE_KEY, userList)
 
   return {
     success: true
@@ -129,6 +142,7 @@ export async function updateUserStatus(id, status) {
   userList = userList.map((item) =>
     item.id === id ? { ...item, status } : item
   )
+  setStorage(USER_STORAGE_KEY, userList)
 
   return {
     success: true

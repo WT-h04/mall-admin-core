@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
-import { getToken, removeToken, removeUserInfo } from './storage'
+import { getToken, removeToken, removeUserInfo, removePermissions } from './storage'
 
 const service = axios.create({
   baseURL: import.meta.env.VITE_APP_BASE_API || '/api',
@@ -30,6 +30,7 @@ service.interceptors.response.use(
       if (res.code === 401) {
         removeToken()
         removeUserInfo()
+        removePermissions()
         window.location.href = '/login'
       }
 

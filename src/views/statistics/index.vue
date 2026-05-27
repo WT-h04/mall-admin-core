@@ -44,8 +44,15 @@
 
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import * as echarts from 'echarts'
+import { init, use } from 'echarts/core'
+import 'echarts/lib/chart/line'
+import 'echarts/lib/chart/pie'
+import 'echarts/lib/component/grid'
+import 'echarts/lib/component/tooltip'
+import { install as CanvasRenderer } from 'echarts/lib/renderer/installCanvasRenderer'
 import { getDashboardData } from '../../api/dashboard'
+
+use([CanvasRenderer])
 
 const cardData = ref([])
 const trendData = ref([])
@@ -70,7 +77,7 @@ async function fetchDashboardData() {
 function renderCharts() {
   if (trendChartRef.value) {
     if (!trendChart) {
-      trendChart = echarts.init(trendChartRef.value)
+      trendChart = init(trendChartRef.value)
     }
 
     trendChart.setOption({
@@ -106,7 +113,7 @@ function renderCharts() {
 
   if (statusChartRef.value) {
     if (!statusChart) {
-      statusChart = echarts.init(statusChartRef.value)
+      statusChart = init(statusChartRef.value)
     }
 
     statusChart.setOption({

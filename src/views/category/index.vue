@@ -8,67 +8,46 @@
     </div>
 
     <div class="category-page">
-      <el-card class="search-card">
-        <el-form :inline="true" :model="queryParams">
-          <el-form-item label="分类名称">
-            <el-input
-              v-model="queryParams.name"
-              placeholder="请输入分类名称"
-              clearable
-            />
-          </el-form-item>
-
-          <el-form-item label="状态">
-            <el-select v-model="queryParams.status" placeholder="请选择状态" clearable>
-              <el-option label="启用" :value="1" />
-              <el-option label="停用" :value="0" />
-            </el-select>
-          </el-form-item>
-
-          <el-form-item>
-            <el-button type="primary" @click="handleQuery">搜索</el-button>
-            <el-button @click="handleReset">重置</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
+      <BaseSearchForm
+        v-model="queryParams"
+        :fields="searchFields"
+        @search="handleQuery"
+        @reset="handleReset"
+      />
 
       <el-card class="table-card">
         <div class="toolbar">
-          <el-button type="primary" @click="handleAdd">新增分类</el-button>
+          <el-button v-permission="'category:add'" type="primary" @click="handleAdd">
+            新增分类
+          </el-button>
         </div>
 
-        <el-table :data="tableData" border v-loading="loading">
-          <el-table-column prop="id" label="ID" width="80" />
-          <el-table-column prop="name" label="分类名称" />
-          <el-table-column prop="code" label="分类编码" />
-          <el-table-column prop="sort" label="排序" width="100" />
-          <el-table-column label="状态" width="140">
-            <template #default="{ row }">
-              <el-switch 
-                :model-value="row.status === 1"
-                @change="handleStatusChange(row, $event)"
-              />
-            </template>
-          </el-table-column>
-          <el-table-column prop="createTime" label="创建时间" width="180" />
-          <el-table-column label="操作" width="220">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
-              <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+        <BaseTable
+          :data="tableData"
+          :columns="tableColumns"
+          :loading="loading"
+          :total="total"
+          :page-num="queryParams.pageNum"
+          :page-size="queryParams.pageSize"
+          @page-change="handlePageChange"
+        >
+          <template #status="{ row }">
+            <el-switch
+              v-permission:disabled="'category:status'"
+              :model-value="row.status === 1"
+              @change="handleStatusChange(row, $event)"
+            />
+          </template>
 
-        <div class="pagination-wrapper">
-          <el-pagination
-            background
-            layout="total, prev, pager, next"
-            :total="total"
-            :current-page="queryParams.pageNum"
-            :page-size="queryParams.pageSize"
-            @current-change="handlePageChange"
-          />
-        </div>
+          <template #actions="{ row }">
+            <el-button v-permission="'category:edit'" link type="primary" @click="handleEdit(row)">
+              编辑
+            </el-button>
+            <el-button v-permission="'category:delete'" link type="danger" @click="handleDelete(row)">
+              删除
+            </el-button>
+          </template>
+        </BaseTable>
       </el-card>
 
       <el-dialog v-model="dialogVisible" :title="dialogTitle" width="500px">
@@ -113,12 +92,14 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { 
-  getCategoryList, 
-  deleteCategory, 
-  updateCategory, 
-  addCategory, 
-  updateCategoryStatus 
+import BaseSearchForm from '../../components/BaseSearchForm.vue'
+import BaseTable from '../../components/BaseTable.vue'
+import {
+  getCategoryList,
+  deleteCategory,
+  updateCategory,
+  addCategory,
+  updateCategoryStatus
 } from '../../api/category'
 
 const loading = ref(false)
@@ -128,12 +109,40 @@ const dialogVisible = ref(false)
 const dialogTitle = ref('新增分类')
 const formRef = ref()
 
-const queryParams = reactive({
+const queryParams = ref({
   pageNum: 1,
   pageSize: 10,
   name: '',
   status: ''
 })
+
+const searchFields = [
+  {
+    type: 'input',
+    prop: 'name',
+    label: '分类名称',
+    placeholder: '请输入分类名称'
+  },
+  {
+    type: 'select',
+    prop: 'status',
+    label: '状态',
+    placeholder: '请选择状态',
+    options: [
+      { label: '启用', value: 1 },
+      { label: '停用', value: 0 }
+    ]
+  }
+]
+
+const tableColumns = [
+  { prop: 'id', label: 'ID', width: 80 },
+  { prop: 'name', label: '分类名称' },
+  { prop: 'code', label: '分类编码' },
+  { prop: 'sort', label: '排序', width: 100 },
+  { label: '状态', width: 140, slot: 'status' },
+  { prop: 'createTime', label: '创建时间', width: 180 }
+]
 
 const formData = reactive({
   id: null,
@@ -161,8 +170,9 @@ function resetFormData() {
 
 async function fetchCategoryList() {
   loading.value = true
+
   try {
-    const res = await getCategoryList(queryParams)
+    const res = await getCategoryList(queryParams.value)
     tableData.value = res.rows
     total.value = res.total
   } finally {
@@ -171,19 +181,17 @@ async function fetchCategoryList() {
 }
 
 function handleQuery() {
-  queryParams.pageNum = 1
+  queryParams.value.pageNum = 1
   fetchCategoryList()
 }
 
 function handleReset() {
-  queryParams.pageNum = 1
-  queryParams.name = ''
-  queryParams.status = ''
+  queryParams.value.pageNum = 1
   fetchCategoryList()
 }
 
 function handlePageChange(page) {
-  queryParams.pageNum = page
+  queryParams.value.pageNum = page
   fetchCategoryList()
 }
 
@@ -208,23 +216,28 @@ function handleSubmit() {
   formRef.value.validate(async (valid) => {
     if (!valid) return
 
-    if (formData.id) {
-      await updateCategory({ ...formData })
-      ElMessage.success('编辑成功')
-    } else {
-      await addCategory({ ...formData })
-      ElMessage.success('新增成功')
-    }
+    try {
+      if (formData.id) {
+        await updateCategory({ ...formData })
+        ElMessage.success('编辑成功')
+      } else {
+        await addCategory({ ...formData })
+        ElMessage.success('新增成功')
+      }
 
-    dialogVisible.value = false
-    fetchCategoryList()
+      dialogVisible.value = false
+      fetchCategoryList()
+    } catch (error) {
+      ElMessage.error(error.message || '保存失败')
+    }
   })
 }
 
 async function handleDelete(row) {
-  await ElMessageBox.confirm(`确认删除分类"${row.name}"吗？`, '删除分类', {
+  await ElMessageBox.confirm(`确认删除分类“${row.name}”吗？`, '删除分类', {
     type: 'warning'
   })
+
   await deleteCategory(row.id)
   ElMessage.success('删除成功')
   fetchCategoryList()
@@ -250,11 +263,5 @@ onMounted(() => {
 
 .toolbar {
   margin-bottom: 16px;
-}
-
-.pagination-wrapper {
-  margin-top: 16px;
-  display: flex;
-  justify-content: flex-end;
 }
 </style>

@@ -6,69 +6,54 @@
         <p>管理后台用户账号与状态。</p>
       </div>
     </div>
+
     <div class="user-page">
-      <el-card>
-        <el-form :inline="true" :model="queryParams">
-          <el-form-item label="用户名">
-            <el-input v-model="queryParams.username" placeholder="请输入用户名" clearable />
-          </el-form-item>
+      <BaseSearchForm
+        v-model="queryParams"
+        :fields="searchFields"
+        @search="handleQuery"
+        @reset="handleReset"
+      />
 
-          <el-form-item label="手机号">
-            <el-input v-model="queryParams.phone" placeholder="请输入手机号" clearable />
-          </el-form-item>
-
-          <el-form-item label="状态">
-            <el-select v-model="queryParams.status" placeholder="请选择状态" clearable>
-              <el-option label="启用" :value="1" />
-              <el-option label="停用" :value="0" />
-            </el-select>
-          </el-form-item>
-
-          <el-form-item>
-            <el-button type="primary" @click="handleQuery">搜索</el-button>
-            <el-button @click="handleReset">重置</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-
-      <el-card>
+      <el-card class="table-card">
         <div class="toolbar">
-          <el-button type="primary" @click="handleAdd">新增用户</el-button>
+          <el-button v-permission="'user:add'" type="primary" @click="handleAdd">
+            新增用户
+          </el-button>
         </div>
 
-        <el-table :data="tableData" border v-loading="loading">
-          <el-table-column prop="username" label="用户名" />
-          <el-table-column prop="nickname" label="昵称" />
-          <el-table-column prop="phone" label="手机号" />
-          <el-table-column prop="email" label="邮箱" />
-          <el-table-column prop="role" label="角色" />
-          <el-table-column label="状态" width="140">
-            <template #default="{ row }">
-              <el-switch
-                :model-value="row.status === 1"
-                @change="handleStatusChange(row, $event)"
-              />
-            </template>
-          </el-table-column>
-          <el-table-column prop="createTime" label="创建时间" width="180" />
-          <el-table-column label="操作" width="220">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
-              <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+        <BaseTable
+          :data="tableData"
+          :columns="tableColumns"
+          :loading="loading"
+          :total="total"
+          :page-num="queryParams.pageNum"
+          :page-size="queryParams.pageSize"
+          @page-change="handlePageChange"
+        >
+          <template #role="{ row }">
+            <el-tag :type="getRoleTagType(row.role)">
+              {{ row.role }}
+            </el-tag>
+          </template>
 
-        <div class="pagination-wrapper">
-          <el-pagination
-            background
-            layout="total, prev, pager, next"
-            :total="total"
-            :current-page="queryParams.pageNum"
-            :page-size="queryParams.pageSize"
-            @current-change="handlePageChange"
-          />
-        </div>
+          <template #status="{ row }">
+            <el-switch
+              v-permission:disabled="'user:status'"
+              :model-value="row.status === 1"
+              @change="handleStatusChange(row, $event)"
+            />
+          </template>
+
+          <template #actions="{ row }">
+            <el-button v-permission="'user:edit'" link type="primary" @click="handleEdit(row)">
+              编辑
+            </el-button>
+            <el-button v-permission="'user:delete'" link type="danger" @click="handleDelete(row)">
+              删除
+            </el-button>
+          </template>
+        </BaseTable>
       </el-card>
 
       <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px">
@@ -111,12 +96,14 @@
         </template>
       </el-dialog>
     </div>
-  </div>  
+  </div>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import BaseSearchForm from '../../components/BaseSearchForm.vue'
+import BaseTable from '../../components/BaseTable.vue'
 import {
   getUserList,
   addUser,
@@ -132,13 +119,48 @@ const dialogVisible = ref(false)
 const dialogTitle = ref('新增用户')
 const formRef = ref()
 
-const queryParams = reactive({
+const queryParams = ref({
   pageNum: 1,
   pageSize: 10,
   username: '',
   phone: '',
   status: ''
 })
+
+const searchFields = [
+  {
+    type: 'input',
+    prop: 'username',
+    label: '用户名',
+    placeholder: '请输入用户名'
+  },
+  {
+    type: 'input',
+    prop: 'phone',
+    label: '手机号',
+    placeholder: '请输入手机号'
+  },
+  {
+    type: 'select',
+    prop: 'status',
+    label: '状态',
+    placeholder: '请选择状态',
+    options: [
+      { label: '启用', value: 1 },
+      { label: '停用', value: 0 }
+    ]
+  }
+]
+
+const tableColumns = [
+  { prop: 'username', label: '用户名', minWidth: 120 },
+  { prop: 'nickname', label: '昵称', minWidth: 120 },
+  { prop: 'phone', label: '手机号', minWidth: 140 },
+  { prop: 'email', label: '邮箱', minWidth: 180 },
+  { label: '角色', slot: 'role', width: 110 },
+  { label: '状态', slot: 'status', width: 140 },
+  { prop: 'createTime', label: '创建时间', width: 180 }
+]
 
 const formData = reactive({
   id: null,
@@ -153,8 +175,29 @@ const formData = reactive({
 const rules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }],
-  phone: [{ required: true, message: '请输入手机号', trigger: 'blur' }],
+  phone: [
+    { required: true, message: '请输入手机号', trigger: ['blur', 'change'] },
+    {
+      pattern: /^1[3-9]\d{9}$/,
+      message: '请输入正确的 11 位手机号',
+      trigger: ['blur', 'change']
+    }
+  ],
+  email: [
+    {
+      type: 'email',
+      message: '请输入正确的邮箱地址',
+      trigger: ['blur', 'change']
+    }
+  ],
   role: [{ required: true, message: '请选择角色', trigger: 'change' }]
+}
+
+function getRoleTagType(role) {
+  if (role === '管理员') return 'danger'
+  if (role === '运营') return 'warning'
+  if (role === '查看') return 'info'
+  return ''
 }
 
 function resetFormData() {
@@ -170,7 +213,7 @@ function resetFormData() {
 async function fetchUserList() {
   loading.value = true
   try {
-    const res = await getUserList(queryParams)
+    const res = await getUserList(queryParams.value)
     tableData.value = res.rows
     total.value = res.total
   } finally {
@@ -179,20 +222,17 @@ async function fetchUserList() {
 }
 
 function handleQuery() {
-  queryParams.pageNum = 1
+  queryParams.value.pageNum = 1
   fetchUserList()
 }
 
 function handleReset() {
-  queryParams.pageNum = 1
-  queryParams.username = ''
-  queryParams.phone = ''
-  queryParams.status = ''
+  queryParams.value.pageNum = 1
   fetchUserList()
 }
 
 function handlePageChange(page) {
-  queryParams.pageNum = page
+  queryParams.value.pageNum = page
   fetchUserList()
 }
 
@@ -218,16 +258,20 @@ function handleSubmit() {
   formRef.value.validate(async (valid) => {
     if (!valid) return
 
-    if (formData.id) {
-      await updateUser({ ...formData })
-      ElMessage.success('编辑成功')
-    } else {
-      await addUser({ ...formData })
-      ElMessage.success('新增成功')
-    }
+    try {
+      if (formData.id) {
+        await updateUser({ ...formData })
+        ElMessage.success('编辑成功')
+      } else {
+        await addUser({ ...formData })
+        ElMessage.success('新增成功')
+      }
 
-    dialogVisible.value = false
-    fetchUserList()
+      dialogVisible.value = false
+      fetchUserList()
+    } catch (error) {
+      ElMessage.error(error.message || '保存失败')
+    }
   })
 }
 
@@ -261,11 +305,5 @@ onMounted(() => {
 
 .toolbar {
   margin-bottom: 16px;
-}
-
-.pagination-wrapper {
-  margin-top: 16px;
-  display: flex;
-  justify-content: flex-end;
 }
 </style>

@@ -1,6 +1,11 @@
 import request from '../utils/request'
+import { queryList } from '../utils/listQuery'
+import { normalizeOrder } from '../utils/orderRules'
+import { getStorage, setStorage } from '../utils/storage'
 
-let orderList = [
+const ORDER_STORAGE_KEY = 'mall-admin-order-list'
+
+const defaultOrderList = [
   {
     id: 1,
     orderNo: 'ORD20260509001',
@@ -60,6 +65,14 @@ let orderList = [
   }
 ]
 
+function loadOrderList() {
+  const list = getStorage(ORDER_STORAGE_KEY, defaultOrderList).map(normalizeOrder)
+  setStorage(ORDER_STORAGE_KEY, list)
+  return list
+}
+
+let orderList = loadOrderList()
+
 const useMockCrud = true
 
 function wait(time = 200) {
@@ -87,23 +100,15 @@ export async function getOrderList(params = {}) {
     orderStatus = ''
   } = params
 
-  let list = [...orderList]
-
-  if (orderNo) {
-    list = list.filter((item) => item.orderNo.includes(orderNo))
-  }
-
-  if (userName) {
-    list = list.filter((item) => item.userName.includes(userName))
-  }
-
-  if (orderStatus !== '' && orderStatus !== undefined) {
-    list = list.filter((item) => String(item.orderStatus) === String(orderStatus))
-  }
-
-  const total = list.length
-  const start = (pageNum - 1) * pageSize
-  const rows = list.slice(start, start + pageSize)
+  const { rows, total } = queryList(orderList, {
+    pageNum,
+    pageSize,
+    textFilters: [
+      { keyword: orderNo, fields: ['orderNo'] },
+      { keyword: userName, fields: ['userName'] }
+    ],
+    equalFilters: [{ field: 'orderStatus', value: orderStatus }]
+  })
 
   return {
     code: 200,
@@ -119,5 +124,18 @@ export async function getOrderDetail(id) {
 
   return {
     data
+  }
+}
+
+export async function updateOrderStatus(id, orderStatus) {
+  await wait()
+
+  orderList = orderList.map((item) =>
+    item.id === id ? normalizeOrder({ ...item, orderStatus }) : item
+  )
+  setStorage(ORDER_STORAGE_KEY, orderList)
+
+  return {
+    success: true
   }
 }

@@ -9,6 +9,7 @@ import {
   removeUserInfo
 } from '../../utils/storage'
 import { login, getUserInfo as fetchUserInfo } from '../../api/auth'
+import { usePermissionStore } from './permission'
 
 export const useUserStore = defineStore('user', () => {
   const token = ref(getToken())
@@ -25,17 +26,22 @@ export const useUserStore = defineStore('user', () => {
 
   async function getInfoAction() {
     const res = await fetchUserInfo()
+    const permissionStore = usePermissionStore()
 
     userInfo.value = res.data || { name: '' }
     setUserInfo(userInfo.value)
+    permissionStore.setPermissionsByRole(userInfo.value.role)
   }
 
   function logout() {
+    const permissionStore = usePermissionStore()
+
     token.value = ''
     userInfo.value = { name: '' }
 
     removeToken()
     removeUserInfo()
+    permissionStore.clearPermissions()
   }
 
   return {

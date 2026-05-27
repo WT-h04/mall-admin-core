@@ -1,6 +1,9 @@
 import request from '../utils/request'
+import { createStorageId, getStorage, setStorage } from '../utils/storage'
 
-let productList = [
+const PRODUCT_STORAGE_KEY = 'mall-admin-product-list'
+
+const defaultProductList = [
   {
     id: 1,
     name: 'iPhone 15',
@@ -41,6 +44,8 @@ let productList = [
     createTime: '2026-05-07 10:20:00'
   }
 ]
+
+let productList = getStorage(PRODUCT_STORAGE_KEY, defaultProductList)
 
 const useMockCrud = true
 
@@ -99,11 +104,12 @@ export async function addProduct(data) {
 
   const newItem = {
     ...data,
-    id: Date.now(),
+    id: createStorageId(productList),
     createTime: new Date().toLocaleString('zh-CN', { hour12: false })
   }
 
   productList.unshift(newItem)
+  setStorage(PRODUCT_STORAGE_KEY, productList)
 
   return {
     data: newItem
@@ -116,6 +122,7 @@ export async function updateProduct(data) {
   productList = productList.map((item) =>
     item.id === data.id ? { ...item, ...data } : item
   )
+  setStorage(PRODUCT_STORAGE_KEY, productList)
 
   return {
     data
@@ -126,6 +133,7 @@ export async function deleteProduct(id) {
   await wait()
 
   productList = productList.filter((item) => item.id !== id)
+  setStorage(PRODUCT_STORAGE_KEY, productList)
 
   return {
     success: true
@@ -138,6 +146,7 @@ export async function updateProductStatus(id, status) {
   productList = productList.map((item) =>
     item.id === id ? { ...item, status } : item
   )
+  setStorage(PRODUCT_STORAGE_KEY, productList)
 
   return {
     success: true

@@ -1,4 +1,8 @@
-let roleList = [
+import { createStorageId, getStorage, setStorage } from '../utils/storage'
+
+const ROLE_STORAGE_KEY = 'mall-admin-role-list'
+
+const defaultRoleList = [
   {
     id: 1,
     name: '管理员',
@@ -24,6 +28,20 @@ let roleList = [
     createTime: '2026-05-13 10:20:00'
   }
 ]
+
+let roleList = getStorage(ROLE_STORAGE_KEY, defaultRoleList)
+
+function assertUniqueRole(data) {
+  const existedName = roleList.find((item) => item.id !== data.id && item.name === data.name)
+  if (existedName) {
+    throw new Error('角色名称已存在')
+  }
+
+  const existedCode = roleList.find((item) => item.id !== data.id && item.code === data.code)
+  if (existedCode) {
+    throw new Error('角色编码已存在')
+  }
+}
 
 function wait(time = 200) {
   return new Promise((resolve) => {
@@ -63,14 +81,16 @@ export async function getRoleList(params = {}) {
 
 export async function addRole(data) {
   await wait()
+  assertUniqueRole(data)
 
   const newItem = {
     ...data,
-    id: Date.now(),
+    id: createStorageId(roleList),
     createTime: new Date().toLocaleString('zh-CN', { hour12: false })
   }
 
   roleList.unshift(newItem)
+  setStorage(ROLE_STORAGE_KEY, roleList)
 
   return {
     data: newItem
@@ -79,10 +99,12 @@ export async function addRole(data) {
 
 export async function updateRole(data) {
   await wait()
+  assertUniqueRole(data)
 
   roleList = roleList.map((item) =>
     item.id === data.id ? { ...item, ...data } : item
   )
+  setStorage(ROLE_STORAGE_KEY, roleList)
 
   return {
     data
@@ -93,6 +115,7 @@ export async function deleteRole(id) {
   await wait()
 
   roleList = roleList.filter((item) => item.id !== id)
+  setStorage(ROLE_STORAGE_KEY, roleList)
 
   return {
     success: true
@@ -105,6 +128,7 @@ export async function updateRoleStatus(id, status) {
   roleList = roleList.map((item) =>
     item.id === id ? { ...item, status } : item
   )
+  setStorage(ROLE_STORAGE_KEY, roleList)
 
   return {
     success: true

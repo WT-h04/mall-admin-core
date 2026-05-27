@@ -15,7 +15,15 @@
           </el-form-item>
 
           <el-form-item label="商品分类">
-            <el-select v-model="queryParams.categoryId" placeholder="请选择分类" clearable>
+            <el-select
+              v-model="queryParams.categoryId"
+              placeholder="请选择分类"
+              clearable
+              filterable
+              allow-create
+              default-first-option
+              @change="handleQueryCategoryChange"
+            >
               <el-option
                 v-for="item in categoryOptions"
                 :key="item.value"
@@ -41,7 +49,7 @@
 
       <el-card>
         <div class="toolbar">
-          <el-button type="primary" @click="handleAdd">新增商品</el-button>
+          <el-button v-permission="'product:add'" type="primary" @click="handleAdd">新增商品</el-button>
         </div>
 
         <el-table :data="tableData" border v-loading="loading">
@@ -58,6 +66,7 @@
           <el-table-column label="状态" width="140">
             <template #default="{ row }">
               <el-switch
+                v-permission:disabled="'product:status'"
                 :model-value="row.status === 1"
                 @change="handleStatusChange(row, $event)"
               />
@@ -66,8 +75,8 @@
           <el-table-column prop="createTime" label="创建时间" width="180" />
           <el-table-column label="操作" width="220">
             <template #default="{ row }">
-              <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
-              <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+              <el-button v-permission="'product:edit'" link type="primary" @click="handleEdit(row)">编辑</el-button>
+              <el-button v-permission="'product:delete'" link type="danger" @click="handleDelete(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -91,7 +100,15 @@
           </el-form-item>
 
           <el-form-item label="商品分类" prop="categoryId">
-            <el-select v-model="formData.categoryId" placeholder="请选择分类">
+            <el-select
+              v-model="formData.categoryId"
+              placeholder="请选择分类"
+              filterable
+              allow-create
+              default-first-option
+              value-key="value"
+              @change="handleFormCategoryChange"
+            >
               <el-option
                 v-for="item in categoryOptions"
                 :key="item.value"
@@ -149,6 +166,7 @@ import {
   deleteProduct,
   updateProductStatus
 } from '../../api/product'
+import { addCategory, getCategoryList } from '../../api/category'
 
 const loading = ref(false)
 const total = ref(0)
@@ -157,11 +175,7 @@ const dialogVisible = ref(false)
 const dialogTitle = ref('新增商品')
 const formRef = ref()
 
-const categoryOptions = [
-  { label: '手机数码', value: 1 },
-  { label: '电脑办公', value: 2 },
-  { label: '家用电器', value: 3 }
-]
+const categoryOptions = ref([])
 
 const queryParams = reactive({
   pageNum: 1,
@@ -187,8 +201,17 @@ const formData = reactive({
 const rules = {
   name: [{ required: true, message: '请输入商品名称', trigger: 'blur' }],
   categoryId: [{ required: true, message: '请选择商品分类', trigger: 'change' }],
-  price: [{ required: true, message: '请输入售价', trigger: 'change' }],
-  stock: [{ required: true, message: '请输入库存', trigger: 'change' }]
+  price: [
+    { required: true, message: '请输入售价', trigger: 'change' },
+    { type: 'number', min: 0.01, message: '售价必须大于 0', trigger: 'change' }
+  ],
+  originPrice: [
+    { type: 'number', min: 0, message: '原价不能小于 0', trigger: 'change' }
+  ],
+  stock: [
+    { required: true, message: '请输入库存', trigger: 'change' },
+    { type: 'number', min: 0, message: '库存不能小于 0', trigger: 'change' }
+  ]
 }
 
 function resetFormData() {
@@ -213,6 +236,68 @@ async function fetchProductList() {
   } finally {
     loading.value = false
   }
+}
+
+async function fetchCategoryOptions() {
+  const res = await getCategoryList({
+    pageNum: 1,
+    pageSize: 100,
+    status: 1
+  })
+
+  categoryOptions.value = res.rows.map((item) => ({
+    label: item.name,
+    value: item.id,
+    sort: item.sort
+  }))
+}
+
+function isNewCategoryValue(value) {
+  return typeof value === 'string' && value.trim()
+}
+
+async function createCategoryFromInput(name) {
+  const categoryName = name.trim()
+  const existed = categoryOptions.value.find((item) => item.label === categoryName)
+
+  if (existed) {
+    return existed
+  }
+
+  const maxSort = categoryOptions.value.reduce((max, item) => Math.max(max, Number(item.sort) || 0), 0)
+  const res = await addCategory({
+    name: categoryName,
+    code: `custom_${Date.now()}`,
+    sort: maxSort + 1,
+    status: 1,
+    remark: '商品页快捷创建'
+  })
+
+  const option = {
+    label: res.data.name,
+    value: res.data.id,
+    sort: res.data.sort
+  }
+
+  categoryOptions.value.push(option)
+  ElMessage.success(`已创建分类：${categoryName}`)
+
+  return option
+}
+
+async function handleQueryCategoryChange(value) {
+  if (!isNewCategoryValue(value)) return
+
+  const option = await createCategoryFromInput(value)
+  queryParams.categoryId = option.value
+}
+
+async function handleFormCategoryChange(value) {
+  if (!isNewCategoryValue(value)) return
+
+  const option = await createCategoryFromInput(value)
+  formData.categoryId = option.value
+  formData.categoryName = option.label
 }
 
 function handleQuery() {
@@ -243,7 +328,7 @@ function handleEdit(row) {
   dialogTitle.value = '编辑商品'
   formData.id = row.id
   formData.name = row.name
-  formData.categoryId = row.categoryId
+  formData.categoryId = Number(row.categoryId)
   formData.categoryName = row.categoryName
   formData.image = row.image
   formData.price = row.price
@@ -258,7 +343,7 @@ function handleSubmit() {
   formRef.value.validate(async (valid) => {
     if (!valid) return
 
-    const category = categoryOptions.find((item) => item.value === formData.categoryId)
+    const category = categoryOptions.value.find((item) => item.value === formData.categoryId)
     const payload = {
       ...formData,
       categoryName: category ? category.label : ''
@@ -294,6 +379,7 @@ async function handleStatusChange(row, value) {
 }
 
 onMounted(() => {
+  fetchCategoryOptions()
   fetchProductList()
 })
 </script>

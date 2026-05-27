@@ -54,9 +54,18 @@
             </template>
           </el-table-column>
           <el-table-column prop="createTime" label="下单时间" width="180" />
-          <el-table-column label="操作" width="120">
+          <el-table-column label="操作" width="220">
             <template #default="{ row }">
-              <el-button link type="primary" @click="handleViewDetail(row)">查看详情</el-button>
+              <el-button v-permission="'order:view'" link type="primary" @click="handleViewDetail(row)">查看详情</el-button>
+              <el-button
+                v-if="canFinishOrder(row)"
+                v-permission="'order:update'"
+                link
+                type="success"
+                @click="handleFinishOrder(row)"
+              >
+                完成订单
+              </el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -107,7 +116,13 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { getOrderList, getOrderDetail } from '../../api/order'
+import { ElMessage } from 'element-plus'
+import { getOrderList, getOrderDetail, updateOrderStatus } from '../../api/order'
+import {
+  canFinishOrder,
+  getOrderStatusText,
+  getOrderStatusType
+} from '../../utils/orderRules'
 
 const loading = ref(false)
 const total = ref(0)
@@ -122,20 +137,6 @@ const queryParams = reactive({
   userName: '',
   orderStatus: ''
 })
-
-function getOrderStatusText(status) {
-  if (status === 0) return '待付款'
-  if (status === 1) return '待发货'
-  if (status === 2) return '已完成'
-  return '未知'
-}
-
-function getOrderStatusType(status) {
-  if (status === 0) return 'warning'
-  if (status === 1) return 'primary'
-  if (status === 2) return 'success'
-  return 'info'
-}
 
 async function fetchOrderList() {
   loading.value = true
@@ -170,6 +171,12 @@ async function handleViewDetail(row) {
   const res = await getOrderDetail(row.id)
   detailData.value = res.data
   dialogVisible.value = true
+}
+
+async function handleFinishOrder(row) {
+  await updateOrderStatus(row.id, 2)
+  ElMessage.success('订单状态已更新')
+  fetchOrderList()
 }
 
 onMounted(() => {

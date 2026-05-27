@@ -23,6 +23,7 @@ import AppMain from './components/AppMain.vue'
 
 .layout-right {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }

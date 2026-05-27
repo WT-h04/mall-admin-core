@@ -6,64 +6,51 @@
         <p>配置角色信息与菜单权限。</p>
       </div>
     </div>
+
     <div class="role-page">
-      <el-card>
-        <el-form :inline="true" :model="queryParams">
-          <el-form-item label="角色名称">
-            <el-input v-model="queryParams.name" placeholder="请输入角色名称" clearable />
-          </el-form-item>
-
-          <el-form-item label="状态">
-            <el-select v-model="queryParams.status" placeholder="请选择状态" clearable>
-              <el-option label="启用" :value="1" />
-              <el-option label="停用" :value="0" />
-            </el-select>
-          </el-form-item>
-
-          <el-form-item>
-            <el-button type="primary" @click="handleQuery">搜索</el-button>
-            <el-button @click="handleReset">重置</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
+      <BaseSearchForm
+        v-model="queryParams"
+        :fields="searchFields"
+        @search="handleQuery"
+        @reset="handleReset"
+      />
 
       <el-row :gutter="16">
         <el-col :span="14">
           <el-card>
             <div class="toolbar">
-              <el-button type="primary" @click="handleAdd">新增角色</el-button>
+              <el-button v-permission="'role:add'" type="primary" @click="handleAdd">
+                新增角色
+              </el-button>
             </div>
 
-            <el-table :data="tableData" border v-loading="loading" @row-click="handleSelectRole">
-              <el-table-column prop="name" label="角色名称" />
-              <el-table-column prop="code" label="角色编码" />
-              <el-table-column label="状态" width="140">
-                <template #default="{ row }">
-                  <el-switch
-                    :model-value="row.status === 1"
-                    @change="handleStatusChange(row, $event)"
-                  />
-                </template>
-              </el-table-column>
-              <el-table-column prop="createTime" label="创建时间" width="180" />
-              <el-table-column label="操作" width="220">
-                <template #default="{ row }">
-                  <el-button link type="primary" @click.stop="handleEdit(row)">编辑</el-button>
-                  <el-button link type="danger" @click.stop="handleDelete(row)">删除</el-button>
-                </template>
-              </el-table-column>
-            </el-table>
+            <BaseTable
+              :data="tableData"
+              :columns="tableColumns"
+              :loading="loading"
+              :total="total"
+              :page-num="queryParams.pageNum"
+              :page-size="queryParams.pageSize"
+              @page-change="handlePageChange"
+              @row-click="handleSelectRole"
+            >
+              <template #status="{ row }">
+                <el-switch
+                  v-permission:disabled="'role:status'"
+                  :model-value="row.status === 1"
+                  @change="handleStatusChange(row, $event)"
+                />
+              </template>
 
-            <div class="pagination-wrapper">
-              <el-pagination
-                background
-                layout="total, prev, pager, next"
-                :total="total"
-                :current-page="queryParams.pageNum"
-                :page-size="queryParams.pageSize"
-                @current-change="handlePageChange"
-              />
-            </div>
+              <template #actions="{ row }">
+                <el-button v-permission="'role:edit'" link type="primary" @click.stop="handleEdit(row)">
+                  编辑
+                </el-button>
+                <el-button v-permission="'role:delete'" link type="danger" @click.stop="handleDelete(row)">
+                  删除
+                </el-button>
+              </template>
+            </BaseTable>
           </el-card>
         </el-col>
 
@@ -73,6 +60,7 @@
               <div class="permission-header">
                 <span>菜单权限</span>
                 <el-button
+                  v-permission="'role:menu'"
                   type="primary"
                   size="small"
                   :disabled="!currentRoleId"
@@ -133,6 +121,8 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import BaseSearchForm from '../../components/BaseSearchForm.vue'
+import BaseTable from '../../components/BaseTable.vue'
 import {
   getRoleList,
   addRole,
@@ -158,12 +148,38 @@ const currentRoleId = ref(null)
 const currentRoleName = ref('')
 const menuTree = ref([])
 
-const queryParams = reactive({
+const queryParams = ref({
   pageNum: 1,
   pageSize: 10,
   name: '',
   status: ''
 })
+
+const searchFields = [
+  {
+    type: 'input',
+    prop: 'name',
+    label: '角色名称',
+    placeholder: '请输入角色名称或编码'
+  },
+  {
+    type: 'select',
+    prop: 'status',
+    label: '状态',
+    placeholder: '请选择状态',
+    options: [
+      { label: '启用', value: 1 },
+      { label: '停用', value: 0 }
+    ]
+  }
+]
+
+const tableColumns = [
+  { prop: 'name', label: '角色名称', minWidth: 120 },
+  { prop: 'code', label: '角色编码', minWidth: 120 },
+  { label: '状态', slot: 'status', width: 140 },
+  { prop: 'createTime', label: '创建时间', width: 180 }
+]
 
 const formData = reactive({
   id: null,
@@ -189,7 +205,7 @@ function resetFormData() {
 async function fetchRoleList() {
   loading.value = true
   try {
-    const res = await getRoleList(queryParams)
+    const res = await getRoleList(queryParams.value)
     tableData.value = res.rows
     total.value = res.total
   } finally {
@@ -203,19 +219,17 @@ async function fetchMenuTree() {
 }
 
 function handleQuery() {
-  queryParams.pageNum = 1
+  queryParams.value.pageNum = 1
   fetchRoleList()
 }
 
 function handleReset() {
-  queryParams.pageNum = 1
-  queryParams.name = ''
-  queryParams.status = ''
+  queryParams.value.pageNum = 1
   fetchRoleList()
 }
 
 function handlePageChange(page) {
-  queryParams.pageNum = page
+  queryParams.value.pageNum = page
   fetchRoleList()
 }
 
@@ -239,16 +253,20 @@ function handleSubmit() {
   formRef.value.validate(async (valid) => {
     if (!valid) return
 
-    if (formData.id) {
-      await updateRole({ ...formData })
-      ElMessage.success('编辑成功')
-    } else {
-      await addRole({ ...formData })
-      ElMessage.success('新增成功')
-    }
+    try {
+      if (formData.id) {
+        await updateRole({ ...formData })
+        ElMessage.success('编辑成功')
+      } else {
+        await addRole({ ...formData })
+        ElMessage.success('新增成功')
+      }
 
-    dialogVisible.value = false
-    fetchRoleList()
+      dialogVisible.value = false
+      fetchRoleList()
+    } catch (error) {
+      ElMessage.error(error.message || '保存失败')
+    }
   })
 }
 
@@ -273,7 +291,7 @@ async function handleSelectRole(row) {
   currentRoleName.value = row.name
 
   const res = await getRoleMenuIds(row.id)
-  treeRef.value.setCheckedKeys(res.data)
+  treeRef.value?.setCheckedKeys(res.data)
 }
 
 async function handleSaveMenus() {
@@ -300,12 +318,6 @@ onMounted(async () => {
 
 .toolbar {
   margin-bottom: 16px;
-}
-
-.pagination-wrapper {
-  margin-top: 16px;
-  display: flex;
-  justify-content: flex-end;
 }
 
 .permission-header {

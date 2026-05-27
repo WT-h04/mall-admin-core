@@ -1,59 +1,68 @@
 <template>
-  <aside class="sidebar" :style="{ width: appStore.isCollapse ? '64px' : '220px' }">
-    <div class="logo">Mall Admin</div>
+  <aside class="sidebar" :style="{ width: appStore.isCollapse ? '0px' : '220px' }">
+    <div class="sidebar-inner">
+      <div class="logo">Mall Admin</div>
 
-    <el-menu
-      :default-active="route.path"
-      router
-      :collapse="appStore.isCollapse"
-      background-color="#16324f"
-      text-color="#ffffff"
-      active-text-color="#ffd04b"
-    >
-      <template v-for="item in menuList" :key="item.id">
-        <el-menu-item v-if="!item.children || item.children.length === 0" :index="item.path">
-          <span>{{ item.label }}</span>
-        </el-menu-item>
+      <div v-loading="loading" class="menu-wrapper">
+        <el-empty
+          v-if="!loading && menuList.length === 0"
+          description="暂无菜单"
+          :image-size="80"
+        />
 
-        <el-sub-menu v-else :index="String(item.id)">
-          <template #title>
-            <span>{{ item.label }}</span>
-          </template>
-
-          <el-menu-item
-            v-for="child in item.children"
-            :key="child.id"
-            :index="child.path"
-          >
-            {{ child.label }}
-          </el-menu-item>
-        </el-sub-menu>
-      </template>
-    </el-menu>
+        <el-menu
+          v-else
+          :default-active="route.path"
+          router
+          background-color="#16324f"
+          text-color="#ffffff"
+          active-text-color="#ffd04b"
+        >
+          <MenuItem
+            v-for="item in menuList"
+            :key="item.id"
+            :item="item"
+          />
+        </el-menu>
+      </div>
+    </div>
   </aside>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '../../store/modules/app'
 import { useUserStore } from '../../store/modules/user'
 import { getMenusByRoleCode } from '../../api/menu'
+import MenuItem from './MenuItem.vue'
 
 const route = useRoute()
 const appStore = useAppStore()
 const userStore = useUserStore()
 const menuList = ref([])
+const loading = ref(false)
+
+const roleCode = computed(() => userStore.userInfo.role || 'viewer')
 
 async function fetchMenus() {
-  const roleCode = userStore.userInfo.role || 'admin'
-  const res = await getMenusByRoleCode(roleCode)
-  menuList.value = res.data
+  loading.value = true
+
+  try {
+    const res = await getMenusByRoleCode(roleCode.value)
+    menuList.value = res.data || []
+  } finally {
+    loading.value = false
+  }
 }
 
-onMounted(() => {
-  fetchMenus()
-})
+watch(
+  roleCode,
+  () => {
+    fetchMenus()
+  },
+  { immediate: true }
+)
 </script>
 
 <style scoped>
@@ -62,6 +71,11 @@ onMounted(() => {
   background: #16324f;
   transition: all 0.2s;
   overflow: hidden;
+  flex-shrink: 0;
+}
+
+.sidebar-inner {
+  width: 220px;
 }
 
 .logo {
@@ -75,8 +89,13 @@ onMounted(() => {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.menu-wrapper {
+  min-height: calc(100vh - 60px);
+}
+
 :deep(.el-menu) {
   border-right: none;
+  width: 220px;
 }
 
 :deep(.el-sub-menu__title:hover),
@@ -91,5 +110,9 @@ onMounted(() => {
 
 :deep(.el-sub-menu__title) {
   font-weight: 500;
+}
+
+:deep(.el-empty__description p) {
+  color: rgba(255, 255, 255, 0.75);
 }
 </style>

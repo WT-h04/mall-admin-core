@@ -1,6 +1,9 @@
 import request from '../utils/request'
+import { createStorageId, getStorage, setStorage } from '../utils/storage'
 
-let categoryList = [
+const CATEGORY_STORAGE_KEY = 'mall-admin-category-list'
+
+const defaultCategoryList = [
   {
     id: 1,
     name: '手机数码',
@@ -30,7 +33,21 @@ let categoryList = [
   }
 ]
 
+let categoryList = getStorage(CATEGORY_STORAGE_KEY, defaultCategoryList)
+
 const useMockCrud = true
+
+function assertUniqueCategory(data) {
+  const existedName = categoryList.find((item) => item.id !== data.id && item.name === data.name)
+  if (existedName) {
+    throw new Error('分类名称已存在')
+  }
+
+  const existedCode = categoryList.find((item) => item.id !== data.id && item.code === data.code)
+  if (existedCode) {
+    throw new Error('分类编码已存在')
+  }
+}
 
 function wait(time = 200) {
   return new Promise((resolve) => {
@@ -66,6 +83,8 @@ export async function getCategoryList(params = {}) {
     list = list.filter((item) => String(item.status) === String(status))
   }
 
+  list.sort((a, b) => Number(a.sort) - Number(b.sort) || Number(a.id) - Number(b.id))
+
   const total = list.length
   const start = (pageNum - 1) * pageSize
   const rows = list.slice(start, start + pageSize)
@@ -79,9 +98,10 @@ export async function getCategoryList(params = {}) {
 
 export async function addCategory(data) {
   await wait()
+  assertUniqueCategory(data)
 
   const newItem = {
-    id: Date.now(),
+    id: createStorageId(categoryList),
     name: data.name,
     code: data.code,
     sort: data.sort,
@@ -91,6 +111,7 @@ export async function addCategory(data) {
   }
 
   categoryList.unshift(newItem)
+  setStorage(CATEGORY_STORAGE_KEY, categoryList)
 
   return {
     data: newItem
@@ -99,10 +120,12 @@ export async function addCategory(data) {
 
 export async function updateCategory(data) {
   await wait()
+  assertUniqueCategory(data)
 
   categoryList = categoryList.map((item) =>
     item.id === data.id ? { ...item, ...data } : item
   )
+  setStorage(CATEGORY_STORAGE_KEY, categoryList)
 
   return {
     data
@@ -113,6 +136,7 @@ export async function deleteCategory(id) {
   await wait()
 
   categoryList = categoryList.filter((item) => item.id !== id)
+  setStorage(CATEGORY_STORAGE_KEY, categoryList)
 
   return {
     success: true
@@ -135,6 +159,7 @@ export async function updateCategoryStatus(id, status) {
   categoryList = categoryList.map((item) =>
     item.id === id ? { ...item, status } : item
   )
+  setStorage(CATEGORY_STORAGE_KEY, categoryList)
 
   return {
     success: true

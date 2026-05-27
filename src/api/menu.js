@@ -2,62 +2,75 @@ const fullMenuTree = [
   {
     id: 1,
     label: '首页',
-    path: '/dashboard'
+    path: '/dashboard',
+    icon: 'House'
   },
   {
     id: 2,
     label: '用户管理',
+    icon: 'User',
     children: [
-      { id: 21, label: '用户列表', path: '/user' }
+      { id: 21, label: '用户列表', path: '/user', icon: 'UserFilled' }
     ]
   },
   {
     id: 3,
     label: '权限管理',
+    icon: 'Lock',
     children: [
-      { id: 31, label: '角色列表', path: '/role' }
+      { id: 31, label: '角色列表', path: '/role', icon: 'Avatar' }
     ]
   },
   {
     id: 4,
     label: '商品管理',
+    icon: 'Goods',
     children: [
-      { id: 41, label: '商品分类', path: '/category' },
-      { id: 42, label: '商品列表', path: '/product' }
+      { id: 41, label: '商品分类', path: '/category', icon: 'Menu' },
+      { id: 42, label: '商品列表', path: '/product', icon: 'ShoppingBag' }
     ]
   },
   {
     id: 5,
     label: '订单管理',
+    icon: 'Tickets',
     children: [
-      { id: 51, label: '订单列表', path: '/order' }
+      { id: 51, label: '订单列表', path: '/order', icon: 'Document' }
     ]
   },
   {
     id: 6,
     label: '数据统计',
+    icon: 'DataAnalysis',
     children: [
-      { id: 61, label: '统计看板', path: '/statistics' }
+      { id: 61, label: '统计看板', path: '/statistics', icon: 'TrendCharts' }
     ]
   }
 ]
 
 const roleMenuMap = {
-  1: [1, 2, 21, 3, 31, 4, 41, 42, 5, 51, 6, 61],
-  2: [1, 4, 41, 42, 5, 51, 6, 61],
-  3: [1, 5, 51, 6, 61]
+  admin: [1, 2, 21, 3, 31, 4, 41, 42, 5, 51, 6, 61],
+  operator: [1, 4, 41, 42, 5, 51, 6, 61],
+  viewer: [1, 5, 51, 6, 61]
 }
 
-const roleCodeMap = {
-  admin: 1,
-  operator: 2,
-  viewer: 3
+const roleIdMap = {
+  1: 'admin',
+  2: 'operator',
+  3: 'viewer'
 }
 
 function wait(time = 200) {
   return new Promise((resolve) => {
     setTimeout(resolve, time)
   })
+}
+
+function normalizeRole(role) {
+  if (role === '管理员') return 'admin'
+  if (role === '运营') return 'operator'
+  if (role === '查看') return 'viewer'
+  return role || 'viewer'
 }
 
 function filterMenuTree(tree, allowedIds) {
@@ -80,6 +93,7 @@ function filterMenuTree(tree, allowedIds) {
 
 export async function getMenuTree() {
   await wait()
+
   return {
     data: fullMenuTree
   }
@@ -87,14 +101,20 @@ export async function getMenuTree() {
 
 export async function getRoleMenuIds(roleId) {
   await wait()
+
+  const roleCode = roleIdMap[roleId] || 'viewer'
+
   return {
-    data: roleMenuMap[roleId] || []
+    data: roleMenuMap[roleCode] || []
   }
 }
 
 export async function saveRoleMenus(roleId, menuIds) {
   await wait()
-  roleMenuMap[roleId] = menuIds
+
+  const roleCode = roleIdMap[roleId] || 'viewer'
+  roleMenuMap[roleCode] = menuIds
+
   return {
     success: true
   }
@@ -103,8 +123,8 @@ export async function saveRoleMenus(roleId, menuIds) {
 export async function getMenusByRoleCode(roleCode) {
   await wait()
 
-  const roleId = roleCodeMap[roleCode] || 3
-  const allowedIds = roleMenuMap[roleId] || []
+  const normalizedRole = normalizeRole(roleCode)
+  const allowedIds = roleMenuMap[normalizedRole] || roleMenuMap.viewer
 
   return {
     data: filterMenuTree(fullMenuTree, allowedIds)

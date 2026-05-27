@@ -67,24 +67,21 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach((to) => {
   const token = getToken()
 
   if (to.path === '/login') {
     if (token) {
-      next('/dashboard')
-      return
+      return '/dashboard'
     }
-    next()
-    return
+    return true
   }
 
   if (!token) {
-    next('/login')
-    return
+    return '/login'
   }
 
-  next()
+  return true
 })
 
 export default router
