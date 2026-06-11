@@ -231,8 +231,6 @@ return request({
 
 ## 项目截图
 
-> 截图可放在 `docs/images/` 目录下，以下为建议截图位置。
-
 ### 登录页
 
 ![登录页](docs/images/login.png)
